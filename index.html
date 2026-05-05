@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지구온난화 세계지도 시각화</title>
+<style>
+  :root {
+    --land-default: #2a4a6b;
+    --land-hover: #3d6a94;
+    --ocean: #0a1628;
+    --bg: #0d1b2a;
+    --panel-bg: #111e2e;
+    --border: #1e3a5c;
+    --text: #d0e4f5;
+    --text-muted: #7a9bbf;
+    --c1: #f5c542;
+    --c2: #f5a623;
+    --c3: #e8622a;
+    --c4: #d0392b;
+    --c5: #8b0000;
+    --c6: #1a0000;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── 헤더 ── */
+  .header {
+    background: #0a1628;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .header h1 {
+    font-size: 16px;
+    color: #a8d4f5;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #temp-display {
+    color: var(--c1);
+    font-size: 18px;
+    font-weight: 900;
+    transition: color 0.4s;
+  }
+
+  .temp-controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .temp-btn {
+    width: 42px;
+    height: 32px;
+    border: 2px solid #2a4a6b;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .temp-btn:hover { border-color: #5a8ab8; color: var(--text); }
+  .temp-btn.active {
+    border-color: currentColor;
+    background: rgba(255,255,255,0.07);
+    color: var(--c1);
+  }
+  .temp-btn[data-temp="1"].active { color: var(--c1); border-color: var(--c1); }
+  .temp-btn[data-temp="2"].active { color: var(--c2); border-color: var(--c2); }
+  .temp-btn[data-temp="3"].active { color: var(--c3); border-color: var(--c3); }
+  .temp-btn[data-temp="4"].active { color: var(--c4); border-color: var(--c4); }
+  .temp-btn[data-temp="5"].active { color: var(--c5); border-color: var(--c5); }
+  .temp-btn[data-temp="6"].active { color: #ff4444; border-color: #ff4444; background: rgba(26,0,0,0.5); }
+
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 160px;
+    max-width: 260px;
+  }
+
+  .slider-wrap span { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+  #temp-slider {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--c1), var(--c2), var(--c3), var(--c4), var(--c5), #330000);
+    outline: none;
+    cursor: pointer;
+  }
+
+  #temp-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 6px rgba(0,0,0,0.6);
+    cursor: pointer;
+  }
+
+  .kbd-hint { font-size: 11px; color: var(--text-muted); white-space: nowrap; margin-left: auto; }
+  .kbd-hint kbd {
+    background: #1e3a5c;
+    border: 1px solid #2a4a6b;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: 10px;
+    font-family: inherit;
+  }
+
+  /* ── 메인 ── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── 지도 컨테이너 ── */
+  .map-container {
+    flex: 1;
+    position: relative;
+    background: var(--ocean);
+    overflow: hidden;
+  }
+
+  #world-map {
+    width: 100%;
+    height: 100%;
+  }
+
+  #world-map .ocean-bg {
+    fill: var(--ocean);
+  }
+
+  #world-map path {
+    fill: var(--land-default);
+    transition: fill 0.5s ease;
+    cursor: pointer;
+    stroke: #0a1628;
+    stroke-width: 0.5;
+  }
+
+  #world-map path:hover {
+    fill: var(--land-hover);
+    stroke: #7ab4e0;
+    stroke-width: 1;
+  }
+
+  #world-map path[data-affected="1"] { fill: var(--c1); }
+  #world-map path[data-affected="2"] { fill: var(--c2); }
+  #world-map path[data-affected="3"] { fill: var(--c3); }
+  #world-map path[data-affected="4"] { fill: var(--c4); }
+  #world-map path[data-affected="5"] { fill: var(--c5); }
+  #world-map path[data-affected="6"] { fill: var(--c6); stroke: #2a0000; }
+
+  #world-map path[data-affected]:hover { filter: brightness(1.3); }
+
+  /* ── 툴팁 ── */
+  .tooltip {
+    position: fixed;
+    background: rgba(10, 22, 40, 0.95);
+    border: 1px solid #2a6496;
+    border-radius: 8px;
+    padding: 10px 14px;
+    pointer-events: none;
+    z-index: 100;
+    min-width: 160px;
+    max-width: 240px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+
+  .tooltip[hidden] { display: none; }
+
+  #tooltip-country {
+    font-size: 13px;
+    color: #a8d4f5;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  #tooltip-temp-badge {
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 10px;
+    margin-bottom: 6px;
+    display: inline-block;
+    font-weight: 700;
+  }
+
+  #tooltip-impact {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  /* ── 정보 패널 ── */
+  .info-panel {
+    width: 280px;
+    min-width: 260px;
+    background: var(--panel-bg);
+    border-left: 1px solid var(--border);
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .panel-temp-badge {
+    font-size: 13px;
+    font-weight: 900;
+    padding: 3px 12px;
+    border-radius: 14px;
+    border: 2px solid currentColor;
+  }
+
+  #panel-timeline {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  #panel-title {
+    font-size: 14px;
+    color: #a8d4f5;
+    line-height: 1.4;
+    word-break: keep-all;
+  }
+
+  .impact-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .impact-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    transition: border-color 0.3s;
+  }
+
+  .impact-card .icon { font-size: 18px; flex-shrink: 0; line-height: 1.3; }
+  .impact-card .text { font-size: 12px; color: var(--text); line-height: 1.5; }
+
+  .region-section h4 {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 7px;
+  }
+
+  .region-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .region-tag {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 10px;
+    background: rgba(42, 74, 107, 0.5);
+    border: 1px solid #2a4a6b;
+    color: #7ab4e0;
+  }
+
+  .affected-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 8px;
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+  }
+
+  .affected-count strong { color: var(--text); }
+
+  /* ── 범례 ── */
+  .legend {
+    background: #0a1628;
+    border-top: 1px solid var(--border);
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .legend-label { font-size: 11px; color: var(--text-muted); margin-right: 6px; }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+  }
+
+  .legend-item:hover { border-color: #2a4a6b; background: rgba(255,255,255,0.04); }
+
+  .legend-item.active { border-color: currentColor; background: rgba(255,255,255,0.06); }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+  }
+
+  .legend-desc {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  /* ── 스크롤바 ── */
+  .info-panel::-webkit-scrollbar { width: 4px; }
+  .info-panel::-webkit-scrollbar-track { background: transparent; }
+  .info-panel::-webkit-scrollbar-thumb { background: #2a4a6b; border-radius: 2px; }
+
+  /* ── 국가 이름 레이블 ── */
+  .clabel {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    font-size: 7.5px;
+    fill: rgba(255,255,255,0.88);
+    stroke: #07111e;
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+    pointer-events: none;
+    text-anchor: middle;
+    dominant-baseline: middle;
+  }
+  .clabel.lg { font-size: 9px; font-weight: 700; }
+  .clabel.sm { font-size: 6.5px; }
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<header class="header">
+  <h1>🌡️ 지구온난화 <span id="temp-display">1°C</span> 상승 시 세계는?</h1>
+  <div class="temp-controls">
+    <button class="temp-btn active" data-temp="1">1°C</button>
+    <button class="temp-btn" data-temp="2">2°C</button>
+    <button class="temp-btn" data-temp="3">3°C</button>
+    <button class="temp-btn" data-temp="4">4°C</button>
+    <button class="temp-btn" data-temp="5">5°C</button>
+    <button class="temp-btn" data-temp="6">6°C</button>
+  </div>
+  <div class="slider-wrap">
+    <span>1°C</span>
+    <input type="range" id="temp-slider" min="1" max="6" value="1" step="1">
+    <span>6°C</span>
+  </div>
+  <div class="kbd-hint"><kbd>←</kbd><kbd>→</kbd> 키보드 조절</div>
+</header>
+
+<!-- 메인 -->
+<main class="main">
+  <!-- 지도 -->
+  <div class="map-container">
+    <svg id="world-map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <!-- 바다 배경 -->
+      <rect class="ocean-bg" x="0" y="0" width="1000" height="500"/>
+
+      <!-- ── 북아메리카 ── -->
+      <path id="grl" d="M305,18 L358,14 L408,16 L442,22 L450,35 L445,58 L430,75 L408,88 L380,92 L355,88 L330,80 L312,68 L300,50 Z"/>
+      <path id="can" d="M30,72 L108,68 L150,62 L200,58 L260,60 L310,62 L355,68 L358,83 L340,97 L310,108 L280,120 L250,128 L218,128 L200,118 L175,114 L155,114 L108,114 L30,120 Z"/>
+      <path id="usa" d="M153,114 L218,114 L250,128 L282,128 L315,118 L318,114 L318,130 L315,150 L310,168 L305,178 L280,182 L255,183 L230,183 L205,182 L182,180 L168,178 L153,165 Z"/>
+      <path id="usa-ak" d="M10,85 L60,80 L100,82 L108,90 L108,114 L80,118 L45,118 L20,112 L10,100 Z"/>
+      <path id="mex" d="M168,178 L182,178 L205,180 L230,183 L255,183 L258,192 L252,210 L240,222 L222,225 L205,222 L192,215 L182,205 L175,195 Z"/>
+      <path id="cub" d="M228,208 L255,207 L258,212 L255,217 L230,218 Z"/>
+      <path id="gtm" d="M192,215 L218,215 L218,232 L200,235 L192,228 Z"/>
+      <path id="col" d="M238,222 L278,222 L282,240 L272,252 L248,252 L238,242 Z"/>
+      <path id="ven" d="M278,218 L330,218 L330,235 L305,242 L282,238 Z"/>
+
+      <!-- ── 남아메리카 ── -->
+      <path id="per" d="M222,248 L255,248 L258,268 L258,302 L240,310 L222,302 L218,278 Z"/>
+      <path id="bra" d="M258,218 L330,218 L390,225 L402,235 L405,260 L402,295 L395,325 L385,345 L365,352 L338,350 L308,342 L285,325 L272,300 L262,272 L258,248 Z"/>
+      <path id="bol" d="M242,268 L260,268 L262,300 L238,302 L235,285 Z"/>
+      <path id="chl" d="M222,302 L240,302 L242,330 L238,365 L230,395 L218,408 L212,395 L215,360 L218,330 Z"/>
+      <path id="arg" d="M240,302 L280,302 L280,345 L275,378 L265,400 L248,408 L232,408 L218,400 L218,380 L222,355 L228,328 L238,312 Z"/>
+
+      <!-- ── 유럽 ── -->
+      <path id="isl" d="M435,72 L455,70 L462,78 L458,90 L440,92 L432,82 Z"/>
+      <path id="gbr" d="M460,97 L478,95 L480,108 L476,122 L470,128 L462,125 L458,112 Z"/>
+      <path id="irl" d="M450,100 L462,100 L460,115 L450,115 Z"/>
+      <path id="nor" d="M483,58 L510,55 L530,57 L535,65 L528,80 L518,90 L505,97 L490,97 L483,85 Z"/>
+      <path id="swe" d="M510,57 L535,57 L542,65 L540,82 L535,95 L518,97 L510,90 L505,75 Z"/>
+      <path id="fin" d="M535,57 L560,58 L565,68 L558,85 L548,97 L540,90 L535,75 Z"/>
+      <path id="dnk" d="M497,90 L510,90 L510,100 L497,100 Z"/>
+      <path id="prt" d="M445,132 L455,130 L456,148 L453,162 L445,162 Z"/>
+      <path id="esp" d="M453,128 L502,128 L505,142 L500,158 L475,162 L455,160 L452,148 Z"/>
+      <path id="fra" d="M460,108 L502,108 L504,128 L475,130 L462,128 Z"/>
+      <path id="nld" d="M485,97 L502,97 L502,108 L485,108 Z"/>
+      <path id="bel" d="M478,108 L495,108 L495,118 L478,118 Z"/>
+      <path id="deu" d="M497,93 L528,93 L528,118 L502,120 L497,108 Z"/>
+      <path id="pol" d="M524,90 L558,90 L558,112 L524,112 Z"/>
+      <path id="ita" d="M503,118 L525,118 L528,135 L525,155 L520,170 L510,172 L505,155 L503,135 Z"/>
+      <path id="che" d="M490,120 L510,118 L510,132 L490,132 Z"/>
+      <path id="aut" d="M510,112 L538,110 L538,122 L510,122 Z"/>
+      <path id="cze" d="M510,100 L538,100 L538,112 L510,112 Z"/>
+      <path id="hun" d="M524,118 L552,115 L550,130 L524,130 Z"/>
+      <path id="rou" d="M540,115 L575,115 L572,140 L545,142 Z"/>
+      <path id="bgr" d="M545,138 L575,135 L572,152 L548,155 Z"/>
+      <path id="hrv" d="M508,130 L532,128 L530,148 L508,148 Z"/>
+      <path id="grc" d="M530,148 L558,148 L555,172 L530,172 Z"/>
+      <path id="ukr" d="M537,103 L590,100 L590,118 L560,120 L537,118 Z"/>
+      <path id="blr" d="M537,90 L572,90 L572,103 L537,103 Z"/>
+      <path id="ltu" d="M534,83 L558,83 L558,92 L534,92 Z"/>
+      <path id="lva" d="M534,75 L558,75 L558,83 L534,83 Z"/>
+      <path id="est" d="M534,68 L558,68 L558,75 L534,75 Z"/>
+
+      <!-- ── 러시아 ── -->
+      <path id="rus" d="M537,62 L580,60 L620,58 L660,56 L700,54 L740,52 L780,50 L820,52 L858,55 L900,58 L945,62 L978,67 L1000,72 L1000,98 L965,105 L930,100 L895,108 L858,103 L820,108 L785,103 L752,108 L720,103 L692,110 L665,105 L640,110 L615,103 L590,108 L562,103 L537,108 Z"/>
+      <!-- 극동 러시아 (래핑 처리용) -->
+      <path id="rus-east" d="M0,65 L22,62 L38,68 L35,85 L20,92 L0,90 Z"/>
+
+      <!-- ── 터키 / 중동 ── -->
+      <path id="tur" d="M548,148 L612,148 L612,168 L580,172 L548,168 Z"/>
+      <path id="syr" d="M595,160 L620,158 L620,178 L595,178 Z"/>
+      <path id="irq" d="M598,160 L640,158 L638,192 L598,192 Z"/>
+      <path id="irn" d="M638,152 L695,150 L692,208 L650,212 L638,192 Z"/>
+      <path id="sau" d="M584,178 L655,178 L652,235 L610,242 L584,235 Z"/>
+      <path id="yem" d="M602,232 L652,232 L648,258 L602,258 Z"/>
+      <path id="are" d="M653,205 L680,202 L678,222 L653,222 Z"/>
+      <path id="omn" d="M670,205 L695,200 L695,235 L670,232 Z"/>
+      <path id="kwt" d="M638,178 L655,178 L655,190 L638,190 Z"/>
+      <path id="jor" d="M580,168 L600,165 L600,182 L580,182 Z"/>
+      <path id="isr" d="M568,162 L582,160 L582,178 L568,178 Z"/>
+      <path id="lbn" d="M565,158 L578,155 L578,165 L565,165 Z"/>
+
+      <!-- ── 중앙아시아 ── -->
+      <path id="kaz" d="M640,100 L755,97 L752,140 L700,145 L640,140 Z"/>
+      <path id="uzb" d="M655,138 L700,135 L698,158 L655,160 Z"/>
+      <path id="tkm" d="M640,152 L695,150 L693,168 L640,168 Z"/>
+      <path id="afg" d="M663,150 L710,148 L708,178 L663,178 Z"/>
+      <path id="pak" d="M660,175 L715,172 L712,220 L680,225 L660,218 Z"/>
+
+      <!-- ── 남아시아 ── -->
+      <path id="ind" d="M685,195 L750,193 L748,222 L742,255 L735,278 L718,288 L700,285 L685,268 L680,245 L682,218 Z"/>
+      <path id="bgd" d="M748,193 L762,192 L760,215 L748,218 Z"/>
+      <path id="lka" d="M715,283 L730,283 L728,298 L715,298 Z"/>
+      <path id="npl" d="M722,183 L758,180 L758,195 L722,195 Z"/>
+
+      <!-- ── 동아시아 ── -->
+      <path id="mng" d="M698,97 L870,93 L868,105 L700,108 Z"/>
+      <path id="chn" d="M698,105 L752,100 L810,100 L870,100 L875,115 L872,145 L865,175 L858,205 L830,218 L800,222 L768,215 L750,200 L730,195 L700,192 L688,178 L685,162 L690,140 L698,122 Z"/>
+      <path id="prk" d="M857,128 L880,125 L878,148 L857,148 Z"/>
+      <path id="kor" d="M857,148 L878,148 L875,168 L857,168 Z"/>
+      <path id="jpn" d="M878,128 L900,125 L898,155 L892,178 L878,175 Z"/>
+      <path id="twn" d="M855,195 L865,193 L863,210 L855,210 Z"/>
+
+      <!-- ── 동남아시아 ── -->
+      <path id="mmr" d="M748,192 L770,190 L768,222 L748,228 Z"/>
+      <path id="tha" d="M748,222 L775,220 L772,262 L748,265 Z"/>
+      <path id="lao" d="M770,205 L795,202 L792,238 L770,242 Z"/>
+      <path id="vnm" d="M790,200 L808,198 L805,268 L790,272 Z"/>
+      <path id="khm" d="M770,242 L795,240 L792,260 L770,262 Z"/>
+      <path id="mys" d="M752,265 L820,262 L818,282 L752,282 Z"/>
+      <path id="sgp" d="M795,282 L808,282 L808,290 L795,290 Z"/>
+      <path id="idn" d="M762,268 L820,265 L858,268 L895,268 L892,290 L858,295 L820,292 L782,292 L762,285 Z"/>
+      <path id="phl" d="M848,210 L880,208 L878,268 L848,272 Z"/>
+      <path id="png2" d="M892,290 L935,285 L932,310 L892,312 Z"/>
+
+      <!-- ── 중앙아시아 / 캅카스 ── -->
+      <path id="geo" d="M597,130 L622,128 L620,142 L597,142 Z"/>
+      <path id="arm" d="M608,140 L622,138 L620,152 L608,152 Z"/>
+      <path id="aze" d="M618,138 L638,135 L635,155 L618,155 Z"/>
+
+      <!-- ── 아프리카 ── -->
+      <path id="mar" d="M445,165 L478,163 L475,195 L445,198 Z"/>
+      <path id="dza" d="M475,148 L548,147 L543,218 L475,220 Z"/>
+      <path id="tun" d="M502,147 L525,145 L522,170 L502,172 Z"/>
+      <path id="lby" d="M543,147 L583,145 L580,212 L543,215 Z"/>
+      <path id="egy" d="M578,145 L615,143 L610,198 L578,198 Z"/>
+      <path id="mrt" d="M430,198 L472,195 L468,255 L430,258 Z"/>
+      <path id="mli" d="M468,195 L515,192 L510,260 L468,262 Z"/>
+      <path id="ner" d="M512,192 L555,190 L550,258 L512,260 Z"/>
+      <path id="tcd" d="M550,190 L590,188 L585,262 L550,262 Z"/>
+      <path id="sdn" d="M578,195 L628,192 L622,262 L578,262 Z"/>
+      <path id="eri" d="M618,220 L645,215 L642,242 L618,242 Z"/>
+      <path id="eth" d="M615,242 L665,238 L660,295 L615,295 Z"/>
+      <path id="som" d="M660,235 L695,230 L690,290 L660,295 Z"/>
+      <path id="dji" d="M655,238 L668,235 L665,248 L655,248 Z"/>
+      <path id="sen" d="M428,242 L455,240 L452,262 L428,262 Z"/>
+      <path id="gin" d="M438,258 L462,255 L460,275 L438,275 Z"/>
+      <path id="sle" d="M435,272 L455,270 L453,285 L435,285 Z"/>
+      <path id="lbr" d="M450,272 L468,270 L465,288 L450,288 Z"/>
+      <path id="civ" d="M455,262 L490,258 L488,288 L455,288 Z"/>
+      <path id="gha" d="M462,258 L488,255 L485,292 L462,292 Z"/>
+      <path id="tgo" d="M482,255 L495,253 L492,292 L482,292 Z"/>
+      <path id="ben" d="M490,252 L502,250 L500,285 L490,285 Z"/>
+      <path id="nga" d="M492,225 L548,222 L542,280 L492,282 Z"/>
+      <path id="cmr" d="M545,228 L578,225 L572,285 L545,288 Z"/>
+      <path id="caf" d="M548,258 L592,255 L588,285 L548,288 Z"/>
+      <path id="cod" d="M548,282 L625,278 L620,340 L548,342 Z"/>
+      <path id="cog" d="M540,282 L555,280 L553,318 L540,318 Z"/>
+      <path id="gab" d="M528,280 L548,278 L545,312 L528,312 Z"/>
+      <path id="gnq" d="M518,282 L532,280 L530,298 L518,298 Z"/>
+      <path id="ago" d="M512,308 L565,305 L560,365 L512,368 Z"/>
+      <path id="zmb" d="M558,305 L625,302 L620,352 L558,355 Z"/>
+      <path id="zwe" d="M572,348 L618,345 L615,375 L572,378 Z"/>
+      <path id="mwi" d="M620,312 L638,310 L635,355 L620,355 Z"/>
+      <path id="moz" d="M618,325 L655,322 L650,385 L618,388 Z"/>
+      <path id="tza" d="M618,295 L668,290 L663,345 L618,348 Z"/>
+      <path id="ken" d="M618,258 L668,252 L665,298 L618,298 Z"/>
+      <path id="uga" d="M610,270 L638,265 L635,292 L610,292 Z"/>
+      <path id="rwa" d="M610,290 L625,288 L622,305 L610,305 Z"/>
+      <path id="bdi" d="M610,302 L625,300 L622,315 L610,315 Z"/>
+      <path id="nam" d="M508,348 L562,345 L558,400 L508,402 Z"/>
+      <path id="bwa" d="M548,352 L600,348 L595,395 L548,398 Z"/>
+      <path id="zaf" d="M512,392 L595,388 L598,418 L560,430 L520,428 L508,415 Z"/>
+      <path id="lso" d="M558,405 L578,403 L575,420 L558,420 Z"/>
+      <path id="swz" d="M595,385 L610,383 L608,398 L595,398 Z"/>
+      <path id="mdg" d="M642,308 L658,305 L655,368 L642,370 Z"/>
+
+      <!-- ── 오세아니아 ── -->
+      <path id="aus" d="M812,282 L858,278 L895,280 L925,288 L930,310 L925,342 L915,365 L895,378 L858,382 L820,378 L800,362 L790,338 L788,310 L795,292 Z"/>
+      <path id="nzl" d="M930,355 L950,352 L948,378 L942,395 L930,395 L925,378 Z"/>
+      <path id="png" d="M892,265 L928,260 L932,285 L895,288 Z"/>
+
+      <!-- 태평양 섬들 -->
+      <path id="fjl" d="M962,330 L975,328 L973,342 L962,342 Z"/>
+      <path id="tuv" d="M978,310 L986,308 L985,318 L978,318 Z"/>
+      <path id="mdv" d="M705,265 L712,263 L710,278 L705,278 Z"/>
+
+      <!-- 카리브해 섬들 -->
+      <path id="hti" d="M262,215 L278,213 L276,225 L262,227 Z"/>
+      <path id="dom" d="M276,213 L292,212 L290,224 L276,225 Z"/>
+      <path id="jam" d="M248,218 L262,216 L260,225 L248,225 Z"/>
+
+      <!-- 중앙아메리카 -->
+      <path id="hnd" d="M202,220 L230,218 L228,232 L202,234 Z"/>
+      <path id="nic" d="M200,232 L232,230 L230,248 L200,248 Z"/>
+      <path id="cri" d="M205,245 L222,243 L220,258 L205,258 Z"/>
+      <path id="pan" d="M220,255 L252,252 L250,265 L220,268 Z"/>
+
+      <!-- ── 국가 이름 레이블 ── -->
+      <g id="labels">
+        <!-- 북아메리카 -->
+        <text class="clabel lg" x="215" y="88">캐나다</text>
+        <text class="clabel lg" x="237" y="150">미국</text>
+        <text class="clabel" x="213" y="201">멕시코</text>
+        <text class="clabel sm" x="373" y="55">그린란드</text>
+
+        <!-- 남아메리카 -->
+        <text class="clabel lg" x="332" y="282">브라질</text>
+        <text class="clabel" x="260" y="233">콜롬비아</text>
+        <text class="clabel" x="307" y="223">베네수엘라</text>
+        <text class="clabel" x="238" y="275">페루</text>
+        <text class="clabel sm" x="248" y="355">아르헨티나</text>
+        <text class="clabel sm" x="226" y="358">칠레</text>
+
+        <!-- 유럽 -->
+        <text class="clabel lg" x="763" y="80">러시아</text>
+        <text class="clabel sm" x="469" y="112">영국</text>
+        <text class="clabel sm" x="477" y="143">스페인</text>
+        <text class="clabel sm" x="481" y="120">프랑스</text>
+        <text class="clabel sm" x="513" y="106">독일</text>
+        <text class="clabel sm" x="517" y="148">이탈리아</text>
+        <text class="clabel sm" x="540" y="103">폴란드</text>
+        <text class="clabel sm" x="557" y="128">루마니아</text>
+        <text class="clabel sm" x="563" y="111">우크라이나</text>
+        <text class="clabel sm" x="505" y="75">노르웨이</text>
+        <text class="clabel sm" x="523" y="75">스웨덴</text>
+
+        <!-- 중동 -->
+        <text class="clabel" x="578" y="158">튀르키예</text>
+        <text class="clabel" x="617" y="207">사우디</text>
+        <text class="clabel sm" x="616" y="175">이라크</text>
+        <text class="clabel sm" x="663" y="178">이란</text>
+        <text class="clabel sm" x="607" y="165">시리아</text>
+
+        <!-- 중앙·남아시아 -->
+        <text class="clabel" x="695" y="118">카자흐스탄</text>
+        <text class="clabel sm" x="675" y="148">우즈베키스탄</text>
+        <text class="clabel sm" x="683" y="163">아프가니스탄</text>
+        <text class="clabel" x="685" y="196">파키스탄</text>
+        <text class="clabel lg" x="714" y="243">인도</text>
+        <text class="clabel sm" x="738" y="188">네팔</text>
+        <text class="clabel sm" x="752" y="207">방글라데시</text>
+
+        <!-- 동아시아 -->
+        <text class="clabel" x="783" y="98">몽골</text>
+        <text class="clabel lg" x="780" y="157">중국</text>
+        <text class="clabel sm" x="887" y="150">일본</text>
+        <text class="clabel sm" x="866" y="158">한국</text>
+
+        <!-- 동남아시아 -->
+        <text class="clabel" x="757" y="240">태국</text>
+        <text class="clabel" x="787" y="235">베트남</text>
+        <text class="clabel sm" x="783" y="273">말레이시아</text>
+        <text class="clabel" x="827" y="280">인도네시아</text>
+        <text class="clabel" x="862" y="238">필리핀</text>
+        <text class="clabel sm" x="757" y="228">미얀마</text>
+
+        <!-- 오세아니아 -->
+        <text class="clabel lg" x="858" y="328">호주</text>
+        <text class="clabel sm" x="937" y="375">뉴질랜드</text>
+
+        <!-- 북아프리카 -->
+        <text class="clabel" x="508" y="182">알제리</text>
+        <text class="clabel sm" x="512" y="158">튀니지</text>
+        <text class="clabel" x="558" y="178">리비아</text>
+        <text class="clabel" x="592" y="170">이집트</text>
+        <text class="clabel sm" x="461" y="178">모로코</text>
+
+        <!-- 서아프리카 -->
+        <text class="clabel" x="515" y="253">나이지리아</text>
+        <text class="clabel sm" x="488" y="228">말리</text>
+        <text class="clabel sm" x="531" y="225">니제르</text>
+        <text class="clabel sm" x="440" y="250">모리타니아</text>
+        <text class="clabel sm" x="440" y="262">세네갈</text>
+
+        <!-- 중·동아프리카 -->
+        <text class="clabel sm" x="568" y="222">차드</text>
+        <text class="clabel" x="598" y="228">수단</text>
+        <text class="clabel" x="637" y="268">에티오피아</text>
+        <text class="clabel sm" x="672" y="262">소말리아</text>
+        <text class="clabel sm" x="556" y="270">카메룬</text>
+        <text class="clabel" x="583" y="308">콩고민주</text>
+
+        <!-- 남아프리카 -->
+        <text class="clabel" x="637" y="318">탄자니아</text>
+        <text class="clabel" x="637" y="275">케냐</text>
+        <text class="clabel sm" x="535" y="335">앙골라</text>
+        <text class="clabel sm" x="585" y="328">잠비아</text>
+        <text class="clabel sm" x="630" y="353">모잠비크</text>
+        <text class="clabel" x="553" y="408">남아공</text>
+      </g>
+    </svg>
+
+    <!-- 툴팁 -->
+    <div class="tooltip" id="tooltip" hidden>
+      <strong id="tooltip-country"></strong>
+      <span id="tooltip-temp-badge"></span>
+      <p id="tooltip-impact"></p>
+    </div>
+  </div>
+
+  <!-- 정보 패널 -->
+  <aside class="info-panel">
+    <div class="panel-header">
+      <span class="panel-temp-badge" id="panel-temp-badge">1°C</span>
+      <span id="panel-timeline">현재</span>
+    </div>
+    <h2 id="panel-title"></h2>
+    <div class="impact-list" id="impact-list"></div>
+    <div class="region-section">
+      <h4>주요 피해 지역</h4>
+      <div class="region-tags" id="region-list"></div>
+    </div>
+    <div class="affected-count" id="affected-count"></div>
+  </aside>
+</main>
+
+<!-- 범례 -->
+<footer class="legend">
+  <span class="legend-label">온도별 피해:</span>
+  <div class="legend-item" data-temp="1" style="color: var(--c1)">
+    <span class="legend-dot" style="background: var(--c1)"></span>1°C
+  </div>
+  <div class="legend-item" data-temp="2" style="color: var(--c2)">
+    <span class="legend-dot" style="background: var(--c2)"></span>2°C
+  </div>
+  <div class="legend-item" data-temp="3" style="color: var(--c3)">
+    <span class="legend-dot" style="background: var(--c3)"></span>3°C
+  </div>
+  <div class="legend-item" data-temp="4" style="color: var(--c4)">
+    <span class="legend-dot" style="background: var(--c4)"></span>4°C
+  </div>
+  <div class="legend-item" data-temp="5" style="color: var(--c5)">
+    <span class="legend-dot" style="background: var(--c5)"></span>5°C
+  </div>
+  <div class="legend-item" data-temp="6" style="color: #ff4444">
+    <span class="legend-dot" style="background: var(--c6); border: 1px solid #550000"></span>6°C
+  </div>
+  <span class="legend-desc" id="legend-desc"></span>
+</footer>
+
+<script>
+const SCENARIOS = {
+  1: {
+    timeline: '오늘날',
+    title: '이미 시작된 위기',
+    color: '#f5c542',
+    impacts: [
+      { icon: '🔥', text: '불타는 호주' },
+      { icon: '🌡️', text: '남극 폭염' },
+      { icon: '🏜️', text: '서아프리카·북아프리카 가뭄' },
+    ],
+    regions: ['호주', '서아프리카', '북아프리카'],
+    desc: '',
+    countries: {
+      aus: { name: '호주', impact: '불타는 호주' },
+      nga: { name: '나이지리아', impact: '서아프리카 가뭄' },
+      mli: { name: '말리', impact: '서아프리카 가뭄' },
+      ner: { name: '니제르', impact: '서아프리카 가뭄' },
+      dza: { name: '알제리', impact: '북아프리카 가뭄' },
+      mar: { name: '모로코', impact: '북아프리카 가뭄' },
+      lby: { name: '리비아', impact: '북아프리카 가뭄' },
+      mrt: { name: '모리타니아', impact: '서아프리카 가뭄' },
+    },
+  },
+  2: {
+    timeline: '2030년',
+    title: '돌아올 수 없는 선을 넘다',
+    color: '#f5a623',
+    impacts: [
+      { icon: '🧊', text: '북극 해빙 사라짐' },
+      { icon: '🌍', text: '세계적인 가뭄' },
+      { icon: '🦟', text: '뎅기열로 인한 사망자 발생' },
+    ],
+    regions: ['북극권', '전 세계 가뭄 지역', '열대·아열대'],
+    desc: '',
+    countries: {
+      grl: { name: '그린란드', impact: '북극 해빙 사라짐' },
+      can: { name: '캐나다', impact: '북극 해빙 사라짐' },
+      nor: { name: '노르웨이', impact: '북극 해빙 사라짐' },
+      ind: { name: '인도', impact: '뎅기열로 인한 사망자 발생 / 세계적인 가뭄' },
+      phl: { name: '필리핀', impact: '뎅기열로 인한 사망자 발생' },
+      idn: { name: '인도네시아', impact: '뎅기열로 인한 사망자 발생' },
+      tha: { name: '태국', impact: '뎅기열로 인한 사망자 발생 / 세계적인 가뭄' },
+      vnm: { name: '베트남', impact: '뎅기열로 인한 사망자 발생' },
+      mex: { name: '멕시코', impact: '세계적인 가뭄' },
+      usa: { name: '미국', impact: '세계적인 가뭄' },
+      pak: { name: '파키스탄', impact: '세계적인 가뭄' },
+    },
+  },
+  3: {
+    timeline: '2050년',
+    title: '지구의 폐허화',
+    color: '#e8622a',
+    impacts: [
+      { icon: '🌾', text: '세계 식량 위기' },
+      { icon: '🌳', text: '아마존 열대우림 붕괴' },
+      { icon: '🌊', text: '해수면 5미터 상승' },
+    ],
+    regions: ['남미', '전 세계 해안 저지대'],
+    desc: '',
+    countries: {
+      bra: { name: '브라질', impact: '아마존 열대우림 붕괴' },
+      col: { name: '콜롬비아', impact: '아마존 열대우림 붕괴' },
+      per: { name: '페루', impact: '아마존 열대우림 붕괴' },
+      bgd: { name: '방글라데시', impact: '해수면 5미터 상승' },
+      mdv: { name: '몰디브', impact: '해수면 5미터 상승' },
+      tuv: { name: '투발루', impact: '해수면 5미터 상승' },
+      nld: { name: '네덜란드', impact: '해수면 5미터 상승' },
+      chn: { name: '중국', impact: '세계 식량 위기' },
+      rus: { name: '러시아', impact: '세계 식량 위기' },
+      deu: { name: '독일', impact: '세계 식량 위기' },
+      fra: { name: '프랑스', impact: '세계 식량 위기' },
+      eth: { name: '에티오피아', impact: '세계 식량 위기' },
+    },
+  },
+  4: {
+    timeline: '2075년',
+    title: '거주 불가능한 지구',
+    color: '#d0392b',
+    impacts: [
+      { icon: '🌡️', text: '중국·인도에 사람이 살 수 없음' },
+      { icon: '🏔️', text: '산의 빙하 사라짐' },
+      { icon: '🏝️', text: '저지대 섬나라들 사라짐' },
+    ],
+    regions: ['중국', '인도', '히말라야', '태평양·인도양 도서'],
+    desc: '',
+    countries: {
+      chn: { name: '중국', impact: '중국에 사람이 살 수 없음' },
+      ind: { name: '인도', impact: '인도에 사람이 살 수 없음' },
+      npl: { name: '네팔', impact: '산의 빙하 사라짐' },
+      pak: { name: '파키스탄', impact: '산의 빙하 사라짐' },
+      chl: { name: '칠레', impact: '산의 빙하 사라짐' },
+      arg: { name: '아르헨티나', impact: '산의 빙하 사라짐' },
+      fjl: { name: '피지', impact: '저지대 섬나라 사라짐' },
+      lka: { name: '스리랑카', impact: '저지대 섬나라 사라짐' },
+    },
+  },
+  5: {
+    timeline: '2090년',
+    title: '문명의 끝자락',
+    color: '#8b0000',
+    impacts: [
+      { icon: '🚢', text: '전 세계 식량 교역의 종말' },
+      { icon: '🗺️', text: '거주 가능한 공간 상실' },
+    ],
+    regions: ['전 대륙'],
+    desc: '',
+    countries: {
+      usa: { name: '미국', impact: '전 세계 식량 교역의 종말 / 거주 가능한 공간 상실' },
+      gbr: { name: '영국', impact: '전 세계 식량 교역의 종말 / 거주 가능한 공간 상실' },
+      deu: { name: '독일', impact: '전 세계 식량 교역의 종말 / 거주 가능한 공간 상실' },
+      mys: { name: '말레이시아', impact: '거주 가능한 공간 상실' },
+      idn: { name: '인도네시아', impact: '거주 가능한 공간 상실' },
+      nga: { name: '나이지리아', impact: '거주 가능한 공간 상실' },
+      zaf: { name: '남아프리카공화국', impact: '거주 가능한 공간 상실' },
+      sau: { name: '사우디아라비아', impact: '거주 가능한 공간 상실' },
+      irq: { name: '이라크', impact: '거주 가능한 공간 상실' },
+      jpn: { name: '일본', impact: '전 세계 식량 교역의 종말 / 거주 가능한 공간 상실' },
+    },
+  },
+  6: {
+    timeline: '21세기말',
+    title: '생태계 상실, 인류 멸종 가능성',
+    color: '#1a0000',
+    impacts: [
+      { icon: '🌍', text: '생태계 상실' },
+      { icon: '💀', text: '인류 멸종 가능성' },
+    ],
+    regions: ['전 지구'],
+    desc: '',
+    countries: 'ALL',
+  },
+};
+
+// 별칭 → 실제 ISO ID 매핑 (Alaska 등 분리된 path 처리)
+const ID_ALIAS = {
+  'usa-ak': 'usa',
+  'rus-east': 'rus',
+  'png2': 'png',
+};
+
+const TEMP_COLORS = {
+  1: '#f5c542', 2: '#f5a623', 3: '#e8622a',
+  4: '#d0392b', 5: '#8b0000', 6: '#1a0000',
+};
+
+let currentTemp = 1;
+
+function init() {
+  document.querySelectorAll('.temp-btn').forEach(btn => {
+    btn.addEventListener('click', () => setTemp(parseInt(btn.dataset.temp)));
+  });
+
+  document.getElementById('temp-slider').addEventListener('input', e => {
+    setTemp(parseInt(e.target.value));
+  });
+
+  document.querySelectorAll('#world-map path').forEach(path => {
+    path.addEventListener('mouseover', e => showTooltip(e, path.id));
+    path.addEventListener('mouseout', hideTooltip);
+  });
+
+  document.getElementById('world-map').addEventListener('mousemove', e => {
+    const t = document.getElementById('tooltip');
+    if (!t.hidden) moveTooltip(e);
+  });
+
+  document.querySelectorAll('.legend-item').forEach(item => {
+    item.addEventListener('click', () => setTemp(parseInt(item.dataset.temp)));
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' && currentTemp > 1) setTemp(currentTemp - 1);
+    if (e.key === 'ArrowRight' && currentTemp < 6) setTemp(currentTemp + 1);
+  });
+
+  setTemp(1);
+}
+
+function setTemp(temp) {
+  currentTemp = Math.min(6, Math.max(1, temp));
+  updateMap(currentTemp);
+  updatePanel(currentTemp);
+  updateControls(currentTemp);
+}
+
+function updateMap(temp) {
+  document.querySelectorAll('#world-map path').forEach(p => {
+    p.removeAttribute('data-affected');
+  });
+
+  if (temp === 6) {
+    document.querySelectorAll('#world-map path').forEach(p => {
+      if (!p.classList.contains('ocean-bg')) {
+        p.dataset.affected = '6';
+      }
+    });
+    return;
+  }
+
+  for (let t = 1; t <= temp; t++) {
+    const scenario = SCENARIOS[t];
+    if (scenario.countries === 'ALL') continue;
+    Object.keys(scenario.countries).forEach(id => {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.affected) {
+        el.dataset.affected = String(t);
+      }
+      // 분리된 alias path도 함께 처리
+      Object.entries(ID_ALIAS).forEach(([alias, canonical]) => {
+        if (canonical === id) {
+          const aliasEl = document.getElementById(alias);
+          if (aliasEl && !aliasEl.dataset.affected) {
+            aliasEl.dataset.affected = String(t);
+          }
+        }
+      });
+    });
+  }
+}
+
+function updatePanel(temp) {
+  const s = SCENARIOS[temp];
+  const color = TEMP_COLORS[temp];
+
+  const badge = document.getElementById('panel-temp-badge');
+  badge.textContent = temp + '°C';
+  badge.style.color = color;
+  badge.style.borderColor = color;
+
+  document.getElementById('panel-timeline').textContent = s.timeline;
+  document.getElementById('panel-title').textContent = s.title;
+
+  const tempDisplay = document.getElementById('temp-display');
+  tempDisplay.textContent = temp + '°C';
+  tempDisplay.style.color = color;
+
+  // 영향 카드
+  const impactList = document.getElementById('impact-list');
+  impactList.innerHTML = s.impacts.map(i =>
+    `<div class="impact-card">
+      <span class="icon">${i.icon}</span>
+      <span class="text">${i.text}</span>
+    </div>`
+  ).join('');
+
+  // 지역 태그
+  const regionList = document.getElementById('region-list');
+  regionList.innerHTML = s.regions.map(r =>
+    `<span class="region-tag">${r}</span>`
+  ).join('');
+
+  // 피해 국가 수
+  const countEl = document.getElementById('affected-count');
+  if (temp === 6) {
+    countEl.innerHTML = '⚠️ <strong>전 세계 모든 국가</strong> 영향권';
+  } else {
+    let total = 0;
+    for (let t = 1; t <= temp; t++) {
+      if (SCENARIOS[t].countries !== 'ALL') {
+        total += Object.keys(SCENARIOS[t].countries).length;
+      }
+    }
+    countEl.innerHTML = `현재까지 <strong>${total}개국</strong> 이상 직접 피해`;
+  }
+
+  // 범례 설명
+  document.getElementById('legend-desc').textContent = s.desc;
+}
+
+function updateControls(temp) {
+  document.querySelectorAll('.temp-btn').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.temp) === temp);
+  });
+
+  document.getElementById('temp-slider').value = temp;
+
+  document.querySelectorAll('.legend-item').forEach(item => {
+    item.classList.toggle('active', parseInt(item.dataset.temp) === temp);
+  });
+}
+
+function getCountryData(id) {
+  for (let t = 6; t >= 1; t--) {
+    const s = SCENARIOS[t];
+    if (s.countries === 'ALL') continue;
+    if (s.countries[id]) return { ...s.countries[id], temp: t };
+  }
+  return null;
+}
+
+function showTooltip(e, id) {
+  if (!id) return;
+  const resolvedId = ID_ALIAS[id] || id;
+  const data = getCountryData(resolvedId);
+  if (!data) return;
+
+  const tooltip = document.getElementById('tooltip');
+  const affectedAt = parseInt(document.getElementById(resolvedId)?.dataset.affected || document.getElementById(id)?.dataset.affected);
+  if (!affectedAt) return;
+
+  document.getElementById('tooltip-country').textContent = data.name;
+
+  const badge = document.getElementById('tooltip-temp-badge');
+  badge.textContent = data.temp + '°C 부터 피해';
+  badge.style.background = TEMP_COLORS[data.temp] + '30';
+  badge.style.color = TEMP_COLORS[data.temp];
+  badge.style.border = '1px solid ' + TEMP_COLORS[data.temp];
+
+  document.getElementById('tooltip-impact').textContent = data.impact;
+
+  tooltip.hidden = false;
+  moveTooltip(e);
+}
+
+function moveTooltip(e) {
+  const t = document.getElementById('tooltip');
+  const x = e.clientX + 15;
+  const y = e.clientY - 10;
+  const maxX = window.innerWidth - t.offsetWidth - 10;
+  const maxY = window.innerHeight - t.offsetHeight - 10;
+  t.style.left = Math.min(x, maxX) + 'px';
+  t.style.top = Math.max(10, Math.min(y, maxY)) + 'px';
+}
+
+function hideTooltip() {
+  document.getElementById('tooltip').hidden = true;
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
